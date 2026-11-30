@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:music_app/domain/note.dart';
 
 class PracticeScreen extends StatelessWidget {
-  const PracticeScreen({
-    super.key,
-    this.target = const Note(69),
-  });
+  const PracticeScreen({super.key, this.target = const Note(69)});
 
   final Note target;
 
@@ -21,10 +18,7 @@ class PracticeScreen extends StatelessWidget {
         elevation: 0,
         title: const Row(
           children: [
-            Icon(
-              Icons.graphic_eq,
-              color: Color(0xFF14B8A6),
-            ),
+            Icon(Icons.graphic_eq, color: Color(0xFF14B8A6)),
             SizedBox(width: 8),
             Text(
               'Music Trainer',
@@ -38,10 +32,7 @@ class PracticeScreen extends StatelessWidget {
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
-            child: Icon(
-              Icons.settings_outlined,
-              color: Color(0xFFA7B0AF),
-            ),
+            child: Icon(Icons.settings_outlined, color: Color(0xFFA7B0AF)),
           ),
         ],
       ),
@@ -58,9 +49,7 @@ class PracticeScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFF1A2221),
                 borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: const Color(0xFF263331),
-                ),
+                border: Border.all(color: const Color(0xFF263331)),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x55000000),
@@ -88,10 +77,7 @@ class PracticeScreen extends StatelessWidget {
 
                   const Text(
                     'Train your pitch one note at a time.',
-                    style: TextStyle(
-                      color: Color(0xFFA7B0AF),
-                      fontSize: 15,
-                    ),
+                    style: TextStyle(color: Color(0xFFA7B0AF), fontSize: 15),
                   ),
 
                   const SizedBox(height: 28),
@@ -118,16 +104,11 @@ class PracticeScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: const Color(0xFF163C38),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFF245B55),
-                      ),
+                      border: Border.all(color: const Color(0xFF245B55)),
                     ),
                     child: const Row(
                       children: [
-                        Icon(
-                          Icons.music_note,
-                          color: Color(0xFF14B8A6),
-                        ),
+                        Icon(Icons.music_note, color: Color(0xFF14B8A6)),
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -159,9 +140,7 @@ class PracticeScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: const Color(0xFF141C1B),
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: const Color(0xFF245B55),
-                      ),
+                      border: Border.all(color: const Color(0xFF245B55)),
                     ),
                     child: Column(
                       children: [
@@ -217,9 +196,7 @@ class PracticeScreen extends StatelessWidget {
                   // Listening button (visual only for now)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 17,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 17),
                     decoration: BoxDecoration(
                       color: const Color(0xFF14B8A6),
                       borderRadius: BorderRadius.circular(16),
@@ -234,10 +211,7 @@ class PracticeScreen extends StatelessWidget {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.mic,
-                          color: Color(0xFF081312),
-                        ),
+                        Icon(Icons.mic, color: Color(0xFF081312)),
                         SizedBox(width: 10),
                         Text(
                           'Start Listening',
@@ -257,11 +231,7 @@ class PracticeScreen extends StatelessWidget {
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.circle,
-                        size: 9,
-                        color: Color(0xFF2DD4BF),
-                      ),
+                      Icon(Icons.circle, size: 9, color: Color(0xFF2DD4BF)),
                       SizedBox(width: 8),
                       Text(
                         'Ready to listen',
@@ -280,11 +250,7 @@ class PracticeScreen extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.refresh,
-                          color: Color(0xFF14B8A6),
-                          size: 19,
-                        ),
+                        Icon(Icons.refresh, color: Color(0xFF14B8A6), size: 19),
                         SizedBox(width: 7),
                         Text(
                           'Try another note',

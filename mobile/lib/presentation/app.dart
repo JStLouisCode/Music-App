@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:music_app/presentation/practice_screen.dart';
+import 'practice_screen.dart';
 
 class MusicApp extends StatelessWidget {
   const MusicApp({super.key});
@@ -7,10 +7,14 @@ class MusicApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Music Trainer',
       theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF14B8A6),
+          brightness: Brightness.dark,
+        ),
       ),
       home: const PracticeScreen(),
     );

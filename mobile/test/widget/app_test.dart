@@ -5,7 +5,7 @@ void main() {
   testWidgets('practice screen shows the target note', (tester) async {
     await tester.pumpWidget(const MusicApp());
 
-    expect(find.text('Play this note'), findsOneWidget);
+    expect(find.text('PLAY THIS NOTE'), findsOneWidget);
     expect(find.text('A4'), findsOneWidget);
   });
 }
