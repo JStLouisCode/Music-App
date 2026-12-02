@@ -324,8 +324,8 @@ int main(void)
 
     average = average / numSamples;
 
-    printf("Sample max amplitude = "PRINTF_S_FORMAT"\n", max );
-    printf("Sample average = "PRINTF_S_FORMAT"\n", average );
+    printf("Sample max amplitude = " PRINTF_S_FORMAT "\n", max );
+    printf("Sample average = " PRINTF_S_FORMAT "\n", average );
 /*  Was as below. Better choose at compile time because this
     keeps generating compiler-warnings:
     if( PA_SAMPLE_TYPE == paFloat32 )
