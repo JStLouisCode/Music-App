@@ -62,7 +62,7 @@ int main() {
         printf("  defaultSampleRate: %f\n", deviceInfo->defaultSampleRate);
     }
 
-    int device = 7;
+    int device = 4;
 
     PaStreamParameters inputParameters;
     PaStreamParameters outputParameters;
