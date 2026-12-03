@@ -5,12 +5,13 @@
 
 #include <portaudio.h>
 #include "libs/dywapitchtrack.h"
+#include "pitches.h"
 
 #define SAMPLE_RATE 44100
-#define FRAMES_PER_BUFFER 1024 //1024, minFreq = 130 or 2048, minFreq = 65
+#define FRAMES_PER_BUFFER 2048 //1024, minFreq = 130 or 2048, minFreq = 65
 
 //YES GLOBAL VARIABLES, FUCK YOU I DO WHATEVER I WANT
-float minFreq = 130;
+float minFreq = 65;
 float targetFreq = 261.5; //261.5 for C4, 440 for A4, 523.3 for C5
 static dywapitchtracker pitchTracker;
 
@@ -29,6 +30,7 @@ static int patestCallback(
     float* in = (float*)inputBuffer;
     (void)outputBuffer;
 
+    /*
     float vol_l = 0;
     float vol_r = 0;
 
@@ -37,16 +39,40 @@ static int patestCallback(
         vol_r = fmax(vol_r, std::abs(in[i+1]));
         //printf("%f %f \n", vol_l, vol_r);
     }
-    fflush(stdout);
-
+    */
     memset(&pitchTracker, 0, sizeof(pitchTracker));
 
     int requiredSamples = dywapitch_neededsamplecount(minFreq);
-    double detectedPitch = 2*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
-    
-    printf("Target Frequency: %f Hz\n", targetFreq);
+    double detectedPitch = 1*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
+
+    //printf("Target Frequency: %f Hz | ", targetFreq);
+
+    pitch_t* closestPitch;
+    int num_pitches = sizeof(pitches) / sizeof(pitches[0]);
+
+    int i=0;
+    for (i=0; i<num_pitches; i++){
+        if (pitches[i].frequency >= detectedPitch){
+            break;
+        }
+    }
+
+    if (i == num_pitches) {
+        closestPitch = &pitches[i];
+    }
+    else{
+        if((pitches[i].frequency-detectedPitch) <= (detectedPitch-pitches[i-1].frequency)){
+            closestPitch = &pitches[i];
+        }
+        else{
+            closestPitch = &pitches[i-1];
+        }
+    }
+
+    printf("Closest Note: %s | ", closestPitch->note_name);
     printf("Detected Frequency: %f Hz\n", detectedPitch);
 
+    fflush(stdout);
     return 0;
 }
 
@@ -79,7 +105,6 @@ int main() {
     int device = 4;
 
     PaStreamParameters inputParameters;
-    PaStreamParameters outputParameters;
 
     memset(&inputParameters, 0, sizeof(inputParameters));
     inputParameters.channelCount = 2;
@@ -87,13 +112,6 @@ int main() {
     inputParameters.hostApiSpecificStreamInfo = NULL;
     inputParameters.sampleFormat = paFloat32;
     inputParameters.suggestedLatency = Pa_GetDeviceInfo(device)->defaultLowInputLatency;
-
-    memset(&outputParameters, 0, sizeof(outputParameters));
-    outputParameters.channelCount = 0;
-    outputParameters.device = device;
-    outputParameters.hostApiSpecificStreamInfo = NULL;
-    outputParameters.sampleFormat = paFloat32;
-    outputParameters.suggestedLatency = Pa_GetDeviceInfo(device)->defaultLowInputLatency;
 
     dywapitch_inittracking(&pitchTracker);
 
@@ -115,7 +133,7 @@ int main() {
     err = Pa_StartStream(stream);
     checkErr(err);
 
-    Pa_Sleep(30 * 1000);
+    Pa_Sleep(60 * 1000);
 
     err = Pa_StopStream(stream);
     checkErr(err);
@@ -125,6 +143,14 @@ int main() {
 
     err = Pa_Terminate();
     checkErr(err);
+
+    /*
+    int num_pitches = sizeof(pitches) / sizeof(pitches[0]);
+
+    for (int i=0; i<num_pitches; i++){
+        printf("%f\n", pitches[i].frequency);
+    }
+    */
 
     return EXIT_SUCCESS;
 }
