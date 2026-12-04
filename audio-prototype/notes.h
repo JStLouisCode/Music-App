@@ -4,9 +4,9 @@
 typedef struct {
     const char note_name[6];
     float frequency;
-} pitch_t;
+} note_t;
 
-pitch_t pitches[] = {
+note_t pitches[] = {
     {"NULL", 0.000},
     {"A0", 27.500},
     {"A♯0", 29.135},
@@ -95,7 +95,8 @@ pitch_t pitches[] = {
     {"A7", 3520.000},
     {"A♯7", 3729.310},
     {"B7", 3951.066},
-    {"C8", 4186.009}
+    {"C8", 4186.009},
+    {"ERROR", 999999.999}
 };
 
 #endif

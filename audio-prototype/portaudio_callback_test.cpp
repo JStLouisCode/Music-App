@@ -5,21 +5,38 @@
 
 #include <portaudio.h>
 #include "libs/dywapitchtrack.h"
-#include "pitches.h"
+#include "notes.h"
 
 #define SAMPLE_RATE 44100
 #define FRAMES_PER_BUFFER 2048 //1024, minFreq = 130 or 2048, minFreq = 65
+#define TWELFTH_ROOT_OF_2 1.059463094
+#define MAX_QUEUE_SIZE 8
+#define NOTE_TOLERANCE 25
 
 //YES GLOBAL VARIABLES, FUCK YOU I DO WHATEVER I WANT
 float minFreq = 65;
 float targetFreq = 261.5; //261.5 for C4, 440 for A4, 523.3 for C5
 static dywapitchtracker pitchTracker;
+float queue[MAX_QUEUE_SIZE];
 
 static void checkErr(PaError err) {
     if (err != paNoError) {
         printf("PortAudio error: %s\n", Pa_GetErrorText(err));
         exit(EXIT_FAILURE);
     }
+}
+
+void queue_init(float* q){
+    for(int i=0; i<MAX_QUEUE_SIZE; i++){
+        *(q+i) = 0.00;
+    }
+}
+
+void queue_add(float* q, float value){
+    for(int i=0; i<MAX_QUEUE_SIZE-1; i++){
+        *(q+MAX_QUEUE_SIZE-i-1) = *(q+MAX_QUEUE_SIZE-i-2);
+    }
+    *q = value;
 }
 
 static int patestCallback(
@@ -40,28 +57,32 @@ static int patestCallback(
         //printf("%f %f \n", vol_l, vol_r);
     }
     */
+
     memset(&pitchTracker, 0, sizeof(pitchTracker));
 
     int requiredSamples = dywapitch_neededsamplecount(minFreq);
-    double detectedPitch = 1*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
+    double detectedPitch = 2*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
 
-    //printf("Target Frequency: %f Hz | ", targetFreq);
+    queue_add(queue, detectedPitch);
+    float avgPitch = 0.00;
+    for(int i=0; i<MAX_QUEUE_SIZE; i++){
+        avgPitch += queue[i];
+    }
+    avgPitch /= MAX_QUEUE_SIZE;
 
-    pitch_t* closestPitch;
+    note_t* closestPitch;
     int num_pitches = sizeof(pitches) / sizeof(pitches[0]);
-
     int i=0;
     for (i=0; i<num_pitches; i++){
-        if (pitches[i].frequency >= detectedPitch){
+        if (pitches[i].frequency >= avgPitch){
             break;
         }
     }
-
     if (i == num_pitches) {
         closestPitch = &pitches[i];
     }
     else{
-        if((pitches[i].frequency-detectedPitch) <= (detectedPitch-pitches[i-1].frequency)){
+        if((pitches[i].frequency-avgPitch) <= (avgPitch-pitches[i-1].frequency)){
             closestPitch = &pitches[i];
         }
         else{
@@ -69,8 +90,28 @@ static int patestCallback(
         }
     }
 
-    printf("Closest Note: %s | ", closestPitch->note_name);
-    printf("Detected Frequency: %f Hz\n", detectedPitch);
+    float centDifference;
+    if(closestPitch->frequency == 0){
+        centDifference = 0.00;
+    }
+    else{
+        centDifference = 100*(avgPitch-closestPitch->frequency)/((closestPitch->frequency*TWELFTH_ROOT_OF_2)-closestPitch->frequency);
+    }
+
+    /*
+    printf("Closest Note: %s Cents off: %.2f | ", closestPitch->note_name, centDifference);
+    printf("Detected Frequency: %.2f Hz\n", detectedPitch);
+    */
+
+    printf("Closest Note: %s Cents off: %.2f | ", closestPitch->note_name, centDifference);
+    printf("Average Detected Frequency: %.2f Hz | ", avgPitch);
+    printf("Current Detected Frequency: %.2f Hz | ", detectedPitch);
+    if(abs(centDifference) <= NOTE_TOLERANCE){
+        printf("Wow! That's a %s!\n", closestPitch->note_name);
+    }
+    else{
+        printf("\n");
+    }
 
     fflush(stdout);
     return 0;
@@ -114,8 +155,9 @@ int main() {
     inputParameters.suggestedLatency = Pa_GetDeviceInfo(device)->defaultLowInputLatency;
 
     dywapitch_inittracking(&pitchTracker);
-
     memset(&pitchTracker, 0, sizeof(pitchTracker));
+
+    queue_init(queue);
 
     PaStream* stream;
     err = Pa_OpenStream(
