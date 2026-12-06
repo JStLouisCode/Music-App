@@ -23,17 +23,16 @@ It should record for 5 seconds, then playback the recording
 If error, please inform Nam about it 
 */
 
-#include <iostream>
+#include <stdio.h>
 #include "portaudio.h"
-using namespace std;
 
 int main() {
-    cout << "Hello World\n";
-    cout << "Relearning how to do shit in C++ gimme a sec\n";
+    printf("Hello World\n");
+    printf("Relearning how to do shit in C gimme a sec\n");
 
-    auto x = 5;
-    auto y = 3;
+    int x = 5;
+    int y = 3;
 
-    auto z = 5*3;
-    cout << z << " if this equals 15 then hallelujah\n";
+    int z = x*y;
+    printf("z = %d if this equals 15 then hallelujah\n", z);
 }
