@@ -1,7 +1,8 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include <cstring>
+#include <string.h>
 #include <math.h>
+#include <unistd.h>
 
 #include <portaudio.h>
 #include "libs/dywapitchtrack.h"
@@ -12,12 +13,13 @@
 #define TWELFTH_ROOT_OF_2 1.059463094
 #define MAX_QUEUE_SIZE 8
 #define NOTE_TOLERANCE 25
+#define A4_FREQUENCY 440
 
 //YES GLOBAL VARIABLES, FUCK YOU I DO WHATEVER I WANT
 float minFreq = 65;
-float targetFreq = 261.5; //261.5 for C4, 440 for A4, 523.3 for C5
 static dywapitchtracker pitchTracker;
 float queue[MAX_QUEUE_SIZE];
+float calibratedNote;
 
 static void checkErr(PaError err) {
     if (err != paNoError) {
@@ -39,7 +41,35 @@ void queue_add(float* q, float value){
     *q = value;
 }
 
-static int patestCallback(
+static int paCallbackCalibrate(
+    const void* inputBuffer, void* outputBuffer, unsigned long framesPerBuffer,
+    const PaStreamCallbackTimeInfo* timeInfo, PaStreamCallbackFlags statusFlags,
+    void* userData
+) {
+    float* in = (float*)inputBuffer;
+    (void)outputBuffer;
+
+    memset(&pitchTracker, 0, sizeof(pitchTracker));
+
+    int requiredSamples = dywapitch_neededsamplecount(minFreq);
+    double detectedPitch = 2*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
+
+    queue_add(queue, detectedPitch);
+    float avgPitch = 0.00;
+    for(int i=0; i<MAX_QUEUE_SIZE; i++){
+        avgPitch += queue[i];
+    }
+    avgPitch /= MAX_QUEUE_SIZE;
+    calibratedNote = avgPitch;
+
+    printf("Average Detected Frequency: %.2f Hz | ", calibratedNote);
+    printf("Current Detected Frequency: %.2f Hz \n", detectedPitch);
+
+    fflush(stdout);
+    return 0;
+}
+
+static int paCallbackMain(
     const void* inputBuffer, void* outputBuffer, unsigned long framesPerBuffer,
     const PaStreamCallbackTimeInfo* timeInfo, PaStreamCallbackFlags statusFlags,
     void* userData
@@ -70,44 +100,41 @@ static int patestCallback(
     }
     avgPitch /= MAX_QUEUE_SIZE;
 
-    note_t* closestPitch;
+    float calibrationRatio = calibratedNote/A4_FREQUENCY;
+    note_t closestPitch;
     int num_pitches = sizeof(pitches) / sizeof(pitches[0]);
     int i=0;
     for (i=0; i<num_pitches; i++){
-        if (pitches[i].frequency >= avgPitch){
+        if (pitches[i].frequency*calibrationRatio >= avgPitch){
             break;
         }
     }
     if (i == num_pitches) {
-        closestPitch = &pitches[i];
+        closestPitch = pitches[i];
     }
     else{
-        if((pitches[i].frequency-avgPitch) <= (avgPitch-pitches[i-1].frequency)){
-            closestPitch = &pitches[i];
+        if((pitches[i].frequency*calibrationRatio-avgPitch) <= (avgPitch-pitches[i-1].frequency*calibrationRatio)){
+            closestPitch = pitches[i];
         }
         else{
-            closestPitch = &pitches[i-1];
+            closestPitch = pitches[i-1];
         }
     }
+    closestPitch.frequency = closestPitch.frequency*calibrationRatio;
 
     float centDifference;
-    if(closestPitch->frequency == 0){
+    if(closestPitch.frequency == 0){
         centDifference = 0.00;
     }
     else{
-        centDifference = 100*(avgPitch-closestPitch->frequency)/((closestPitch->frequency*TWELFTH_ROOT_OF_2)-closestPitch->frequency);
+        centDifference = 100*(avgPitch-closestPitch.frequency)/((closestPitch.frequency*TWELFTH_ROOT_OF_2)-closestPitch.frequency);
     }
 
-    /*
-    printf("Closest Note: %s Cents off: %.2f | ", closestPitch->note_name, centDifference);
-    printf("Detected Frequency: %.2f Hz\n", detectedPitch);
-    */
-
-    printf("Closest Note: %s Cents off: %.2f | ", closestPitch->note_name, centDifference);
+    printf("Closest Note: %s Cents off: %.2f | ", closestPitch.note_name, centDifference);
     printf("Average Detected Frequency: %.2f Hz | ", avgPitch);
     printf("Current Detected Frequency: %.2f Hz | ", detectedPitch);
     if(abs(centDifference) <= NOTE_TOLERANCE){
-        printf("Wow! That's a %s!\n", closestPitch->note_name);
+        printf("Wow! That's a %s!\n", closestPitch.note_name);
     }
     else{
         printf("\n");
@@ -159,6 +186,14 @@ int main() {
 
     queue_init(queue);
 
+    printf("Please play an A4 for me, and I will tune myself according to your tone!\n");
+    printf("Recording in 3...\n");
+    sleep(1);
+    printf("2...\n");
+    sleep(1);
+    printf("1...\n");
+    sleep(1);
+
     PaStream* stream;
     err = Pa_OpenStream(
         &stream,
@@ -167,7 +202,34 @@ int main() {
         SAMPLE_RATE,
         FRAMES_PER_BUFFER,
         paNoFlag,
-        patestCallback,
+        paCallbackCalibrate,
+        NULL
+    );
+    checkErr(err);
+
+    err = Pa_StartStream(stream);
+    checkErr(err);
+
+    Pa_Sleep(2 * 1000);
+
+    err = Pa_StopStream(stream);
+    checkErr(err);
+
+    err = Pa_CloseStream(stream);
+    checkErr(err);
+
+    printf("Okay! That note is about %f Hz, so I will calibrate according to that!\n", calibratedNote);
+    queue_init(queue);
+    Pa_Sleep(1.5 * 1000);
+
+    err = Pa_OpenStream(
+        &stream,
+        &inputParameters,
+        NULL, //&outputParameters,
+        SAMPLE_RATE,
+        FRAMES_PER_BUFFER,
+        paNoFlag,
+        paCallbackMain,
         NULL
     );
     checkErr(err);

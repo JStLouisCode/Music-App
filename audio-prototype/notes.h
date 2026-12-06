@@ -2,7 +2,7 @@
 #define PITCHES_H
 
 typedef struct {
-    const char note_name[6];
+    char note_name[6];
     float frequency;
 } note_t;
 
