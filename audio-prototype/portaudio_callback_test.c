@@ -1,11 +1,14 @@
+//To run enter these commands into terminal:
+//gcc portaudio_callback_test.c libs/libportaudio.so.2.0.0 -o build/pitch_test
+//./build/pitch_test
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
 #include <unistd.h>
 
 #include <portaudio.h>
-#include "libs/dywapitchtrack.h"
+#include "dywapitchtrack.c"
 #include "notes.h"
 
 #define SAMPLE_RATE 44100
@@ -19,7 +22,7 @@
 float minFreq = 65;
 static dywapitchtracker pitchTracker;
 float queue[MAX_QUEUE_SIZE];
-float calibratedNote;
+float calibratedNote = A4_FREQUENCY;
 
 static void checkErr(PaError err) {
     if (err != paNoError) {
@@ -186,42 +189,57 @@ int main() {
 
     queue_init(queue);
 
-    printf("Please play an A4 for me, and I will tune myself according to your tone!\n");
-    printf("Recording in 3...\n");
-    sleep(1);
-    printf("2...\n");
-    sleep(1);
-    printf("1...\n");
-    sleep(1);
+    char playerTuned;
+    printf("Do you want me to tune myself to your instrument? (Y/N): ");
+    scanf(" %c", &playerTuned);
+
+    if(playerTuned == 'Y' || playerTuned == 'y'){
+        printf("Please play an A4 for me, and I will tune myself according to your tone!\n");
+        printf("Recording in 3...\n");
+        sleep(1);
+        printf("2...\n");
+        sleep(1);
+        printf("1...\n");
+        sleep(1);
+
+        PaStream* stream;
+        err = Pa_OpenStream(
+            &stream,
+            &inputParameters,
+            NULL, //&outputParameters,
+            SAMPLE_RATE,
+            FRAMES_PER_BUFFER,
+            paNoFlag,
+            paCallbackCalibrate,
+            NULL
+        );
+        checkErr(err);
+
+        err = Pa_StartStream(stream);
+        checkErr(err);
+
+        Pa_Sleep(2 * 1000);
+
+        err = Pa_StopStream(stream);
+        checkErr(err);
+
+        err = Pa_CloseStream(stream);
+        checkErr(err);
+
+        printf("Okay! That note is about %f Hz, so I will calibrate according to that!\n", calibratedNote);
+        queue_init(queue);
+        Pa_Sleep(1.5 * 1000);
+    }
+    else if(playerTuned == 'N' || playerTuned == 'n'){
+        printf("That's okay! Tuning to A4 = 440Hz instead!\n");
+        sleep(2);
+    }
+    else{
+        printf("Invalid answer, so I'm going to assume the answer is no and tune to A4 = 440Hz.\n");
+        sleep(2);
+    }
 
     PaStream* stream;
-    err = Pa_OpenStream(
-        &stream,
-        &inputParameters,
-        NULL, //&outputParameters,
-        SAMPLE_RATE,
-        FRAMES_PER_BUFFER,
-        paNoFlag,
-        paCallbackCalibrate,
-        NULL
-    );
-    checkErr(err);
-
-    err = Pa_StartStream(stream);
-    checkErr(err);
-
-    Pa_Sleep(2 * 1000);
-
-    err = Pa_StopStream(stream);
-    checkErr(err);
-
-    err = Pa_CloseStream(stream);
-    checkErr(err);
-
-    printf("Okay! That note is about %f Hz, so I will calibrate according to that!\n", calibratedNote);
-    queue_init(queue);
-    Pa_Sleep(1.5 * 1000);
-
     err = Pa_OpenStream(
         &stream,
         &inputParameters,
