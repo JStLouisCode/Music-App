@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:music_app/domain/note.dart';
+import 'instrument_selection_screen.dart';
+import 'tuning_screen.dart';
+import 'calibration_screen.dart';
 
-class PracticeScreen extends StatelessWidget {
+class PracticeScreen extends StatefulWidget {
   const PracticeScreen({super.key, this.target = const Note(69)});
 
   final Note target;
+
+  @override
+  State<PracticeScreen> createState() => _PracticeScreenState();
+}
+
+class _PracticeScreenState extends State<PracticeScreen> {
+  String selectedInstrument = 'Guitar';
 
   @override
   Widget build(BuildContext context) {
@@ -96,35 +106,69 @@ class PracticeScreen extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   // Instrument selector (visual prototype)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF163C38),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFF245B55)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.music_note, color: Color(0xFF14B8A6)),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Guitar',
-                            style: TextStyle(
-                              color: Color(0xFFF5F7F7),
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
+                  GestureDetector(
+                    onTap: () async {
+                      final instrument = await Navigator.push<String>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const InstrumentSelectionScreen(),
+                        ),
+                      );
+
+                      if (instrument != null && context.mounted) {
+                        setState(() {
+                          selectedInstrument = instrument;
+                        });
+                        final isTuned = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TuningScreen(),
+                          ),
+                        );
+                        if (isTuned == false && context.mounted) {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const CalibrationScreen(),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF163C38),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF245B55)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.music_note,
+                            color: Color(0xFF14B8A6),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              selectedInstrument,
+                              style: const TextStyle(
+                                color: Color(0xFFF5F7F7),
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                        Icon(
-                          Icons.keyboard_arrow_down,
-                          color: Color(0xFF14B8A6),
-                        ),
-                      ],
+                          const Icon(
+                            Icons.keyboard_arrow_down,
+                            color: Color(0xFF14B8A6),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
 
@@ -158,7 +202,7 @@ class PracticeScreen extends StatelessWidget {
 
                         // Note supplied by the team's domain model
                         Text(
-                          target.toString(),
+                          widget.target.toString(),
                           style: const TextStyle(
                             color: Color(0xFF2DD4BF),
                             fontSize: 82,
@@ -245,7 +289,49 @@ class PracticeScreen extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
-                  // Future new-note control
+                  // Pitch detection feedback
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141C1B),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF263331)),
+                    ),
+                    child: const Column(
+                      children: [
+                        Text(
+                          'DETECTED NOTE',
+                          style: TextStyle(
+                            color: Color(0xFFA7B0AF),
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          '--',
+                          style: TextStyle(
+                            color: Color(0xFF2DD4BF),
+                            fontSize: 36,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Frequency: -- Hz',
+                          style: TextStyle(color: Color(0xFFA7B0AF)),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Waiting for input',
+                          style: TextStyle(color: Color(0xFFA7B0AF)),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
                   const Center(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
