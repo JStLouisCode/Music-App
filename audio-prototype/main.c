@@ -20,6 +20,10 @@
 #define NOTE_TOLERANCE 25
 #define A4_FREQUENCY 440
 #define QUIZ_TIME 2
+#define NOTES_IN_SCALE 8
+
+const int MAJOR_SCALE_STEPS[] = {2,2,1,2,2,2,1};
+const int MINOR_SCALE_STEPS[] = {2,1,2,2,1,2,2};
 
 typedef struct{
     float minFreq; //= ceil((3*44100)/FRAMES_PER_BUFFER);
@@ -166,9 +170,37 @@ int rand_int(int lowerBound, int upperBound){ //Returns random integer between t
     return retval + lowerBound;
 }
 
-void askQuizQuestion(int lowerNoteBound, int upperNoteBound, note_t quiz_note){ //Asks player to play a certain note
-    quiz_note = pitches[rand_int(lowerNoteBound, upperNoteBound)];
-    printf("Okay, please play me a %s!\n", quiz_note.note_name);
+void askQuizRange(int lowerNoteBound, int upperNoteBound, note_t* quiz_note){ //Asks player to play a certain note in a specified range.
+    *quiz_note = pitches[rand_int(lowerNoteBound, upperNoteBound)];
+    printf("Okay, please play me a %s!\n", quiz_note->note_name);
+    Pa_Sleep(2*1000);
+}
+
+void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to play a certain note in a specified scale.
+    if(rootNote + 12 > 88){
+        printf("Scale goes out of range, exiting program\n");
+        exit(EXIT_FAILURE);
+    }
+
+    note_t scale[NOTES_IN_SCALE];
+    int semitones = 0;
+    for(int i=0; i<NOTES_IN_SCALE; i++){
+        scale[i] = pitches[rootNote + semitones];
+        switch(mode){
+            case 0: //Major scale
+                {semitones += MAJOR_SCALE_STEPS[i];}
+                break;
+            case 1: //Minor scale
+                {semitones += MINOR_SCALE_STEPS[i];}
+                break;
+            default:
+                printf("Invalid mode. Exiting.\n");
+                exit(EXIT_FAILURE);
+        }
+    }
+
+    *quiz_note = scale[rand_int(0, NOTES_IN_SCALE-1)];
+    printf("Okay, please play me a %s!\n", quiz_note->note_name);
     Pa_Sleep(2*1000);
 }
 
@@ -177,6 +209,28 @@ int isNoteCorrect(note_t quiz_note, note_t played_note){ //Checks if note played
         return 1;
     }
     return 0;
+}
+
+int quiz(PaError err, PaStream* stream, note_t *quiz_note, note_t *played_note){
+    err = Pa_StartStream(stream);
+    checkErr(err);
+
+    Pa_Sleep(QUIZ_TIME * 1000);
+
+    err = Pa_StopStream(stream);
+    checkErr(err);
+
+    int correct = 0;
+
+    if(isNoteCorrect(*quiz_note, *played_note)){
+        printf("Yes! That's correct!\n");
+        correct = 1;
+    }
+    else{
+        printf("Unfortunately, that is wrong. You played a %s.\n", played_note->note_name);
+    }
+
+    return correct;
 }
 
 int noteToIndex(char* note){ //Converts note name to index in pitches[].
@@ -281,7 +335,8 @@ int main() {
         printf("That's okay! Tuning to A4 = 440Hz instead!\n");
     }
     else{
-        printf("Invalid answer, so I'm going to assume the answer is no and tune to A4 = 440Hz.\n");
+        printf("Invalid answer. Exiting.\n");
+        exit(EXIT_FAILURE);
     }
     Pa_Sleep(1.5 * 1000);
 
@@ -303,37 +358,65 @@ int main() {
     scanf(" %c", &quizMode);
 
     if(quizMode == 'Y' || quizMode == 'y'){
+
+        int scalesMode;
+        printf("\nEntering quiz mode. Do you want a range of notes, or a scale?\n");
+        printf("(1) Range of notes | (2) Major scale | (3) Minor scale\n");
+        scanf(" %d", &scalesMode);
+
         int score = 0;
         int numQuestions = 10;
-        printf("Okay, entering quiz mode! There will be %d questions, all you have to do is play the requested note!\n", numQuestions);
-        Pa_Sleep(1*1000);
 
-        for(int i=0; i < numQuestions; i++){
-            char lowerNoteBound[] = "F3";
-            char upperNoteBound[] = "C6";
+        switch(scalesMode){
+            case 1: {
+                printf("\nOkay, entering range mode! There will be %d questions, all you have to do is play the requested note!\n", numQuestions);
+                Pa_Sleep(1*1000);
 
-            askQuizQuestion(noteToIndex(lowerNoteBound),noteToIndex(upperNoteBound),mydata.quiz_note);
-            
-            err = Pa_StartStream(stream);
-            checkErr(err);
+                char lowerNoteBound[] = "F3";
+                char upperNoteBound[] = "C6";
 
-            Pa_Sleep(QUIZ_TIME * 1000);
+                for(int i=0; i < numQuestions; i++){
+                    askQuizRange(noteToIndex(lowerNoteBound),noteToIndex(upperNoteBound), &mydata.quiz_note);
+                    
+                    score += quiz(err, stream, &mydata.quiz_note, &mydata.played_note);
+                    Pa_Sleep(2*1000);
+                }
 
-            err = Pa_StopStream(stream);
-            checkErr(err);
-
-            if(isNoteCorrect(mydata.quiz_note, mydata.played_note)){
-                printf("Yes! That's correct!\n");
-                score += 1;
+                printf("You got %d out of %d questions correct.\n", score, numQuestions);
             }
-            else{
-                printf("Unfortunately, that is wrong. You played a %s.\n", mydata.played_note.note_name);
-            }
+                break;
 
-            Pa_Sleep(2*1000);
+            case 2: {
+                char rootNote[] = "C7";
+
+                for(int i=0; i<numQuestions; i++){
+                    askQuizScale(noteToIndex(rootNote), 0, &mydata.quiz_note);
+                    
+                    score += quiz(err, stream, &mydata.quiz_note, &mydata.played_note);
+                    Pa_Sleep(2*1000);
+                }
+                printf("You got %d out of %d questions correct.\n", score, numQuestions);
+            }
+                break;
+
+            case 3: {
+                char rootNote[] = "C7";
+
+                for(int i=0; i<numQuestions; i++){
+                    askQuizScale(noteToIndex(rootNote), 1, &mydata.quiz_note);
+                    
+                    score += quiz(err, stream, &mydata.quiz_note, &mydata.played_note);
+                    Pa_Sleep(2*1000);
+                }
+                printf("You got %d out of %d questions correct.\n", score, numQuestions);
+            }
+                break;
+
+            default: {
+                printf("Invalid option. Exiting.\n");
+                exit(EXIT_FAILURE);
+            }
         }
-
-        printf("You got %d out of %d questions correct.\n", score, numQuestions);
     }
     else if(quizMode == 'N' || quizMode == 'n'){
         printf("Entering pitch detection testing mode.\n");
@@ -348,6 +431,7 @@ int main() {
     }
     else{
         printf("Invalid answer, exiting program.\n");
+        exit(EXIT_FAILURE);
     }
 
     err = Pa_CloseStream(stream);
