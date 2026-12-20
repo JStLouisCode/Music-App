@@ -21,13 +21,14 @@
 #define A4_FREQUENCY 440
 #define QUIZ_TIME 2
 
-//YES GLOBAL VARIABLES, FUCK YOU I DO WHATEVER I WANT
-float minFreq = 65;
-static dywapitchtracker pitchTracker;
-float queue[MAX_QUEUE_SIZE];
-float calibratedNote = A4_FREQUENCY;
-note_t quiz_note;
-note_t played_note;
+typedef struct{
+    float minFreq; //= ceil((3*44100)/FRAMES_PER_BUFFER);
+    dywapitchtracker pitchTracker;
+    float queue[MAX_QUEUE_SIZE];
+    float calibratedNote; //= A4_FREQUENCY;
+    note_t quiz_note;
+    note_t played_note;
+} someData;
 
 static void checkErr(PaError err) {
     if (err != paNoError) {
@@ -55,22 +56,22 @@ static int paCallbackCalibrate( //Callback function for the calibration procedur
     void* userData
 ) {
     float* in = (float*)inputBuffer;
-    (void)outputBuffer;
+    someData* globalData = (someData*) userData;
 
-    memset(&pitchTracker, 0, sizeof(pitchTracker));
+    memset(&globalData->pitchTracker, 0, sizeof(globalData->pitchTracker));
 
-    int requiredSamples = dywapitch_neededsamplecount(minFreq);
-    double detectedPitch = 2*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
+    int requiredSamples = dywapitch_neededsamplecount(globalData->minFreq);
+    double detectedPitch = 2*dywapitch_computepitch(&globalData->pitchTracker, in, 0, requiredSamples);
 
-    queue_add(queue, detectedPitch);
+    queue_add(globalData->queue, detectedPitch);
     float avgPitch = 0.00;
     for(int i=0; i<MAX_QUEUE_SIZE; i++){
-        avgPitch += queue[i];
+        avgPitch += globalData->queue[i];
     }
     avgPitch /= MAX_QUEUE_SIZE;
-    calibratedNote = avgPitch;
+    globalData->calibratedNote = avgPitch;
 
-    printf("Average Detected Frequency: %.2f Hz | ", calibratedNote);
+    printf("Average Detected Frequency: %.2f Hz | ", globalData->calibratedNote);
     printf("Current Detected Frequency: %.2f Hz \n", detectedPitch);
 
     fflush(stdout);
@@ -83,7 +84,7 @@ static int paCallbackMain( //Callback function for main audio pitch detection
     void* userData
 ) {
     float* in = (float*)inputBuffer;
-    (void)outputBuffer;
+    someData* globalData = (someData*) userData;
 
     /*
     float vol_l = 0;
@@ -96,19 +97,19 @@ static int paCallbackMain( //Callback function for main audio pitch detection
     }
     */
 
-    memset(&pitchTracker, 0, sizeof(pitchTracker));
+    memset(&globalData->pitchTracker, 0, sizeof(globalData->pitchTracker));
 
-    int requiredSamples = dywapitch_neededsamplecount(minFreq);
-    double detectedPitch = 2*dywapitch_computepitch(&pitchTracker, in, 0, requiredSamples);
+    int requiredSamples = dywapitch_neededsamplecount(globalData->minFreq);
+    double detectedPitch = 2*dywapitch_computepitch(&globalData->pitchTracker, in, 0, requiredSamples);
 
-    queue_add(queue, detectedPitch);
+    queue_add(globalData->queue, detectedPitch);
     float avgPitch = 0.00;
     for(int i=0; i<MAX_QUEUE_SIZE; i++){
-        avgPitch += queue[i];
+        avgPitch += globalData->queue[i];
     }
     avgPitch /= MAX_QUEUE_SIZE;
 
-    float calibrationRatio = calibratedNote/A4_FREQUENCY;
+    float calibrationRatio = globalData->calibratedNote/A4_FREQUENCY;
     note_t closest_pitch;
     int num_pitches = sizeof(pitches) / sizeof(pitches[0]);
     int i=0;
@@ -148,7 +149,7 @@ static int paCallbackMain( //Callback function for main audio pitch detection
         printf("\n");
     }
 
-    played_note = closest_pitch;
+    globalData->played_note = closest_pitch;
     fflush(stdout);
     return 0;
 }
@@ -165,13 +166,13 @@ int rand_int(int lowerBound, int upperBound){ //Returns random integer between t
     return retval + lowerBound;
 }
 
-void askQuizQuestion(int lowerNoteBound, int upperNoteBound){ //Asks player to play a certain note
+void askQuizQuestion(int lowerNoteBound, int upperNoteBound, note_t quiz_note){ //Asks player to play a certain note
     quiz_note = pitches[rand_int(lowerNoteBound, upperNoteBound)];
     printf("Okay, please play me a %s!\n", quiz_note.note_name);
     Pa_Sleep(2*1000);
 }
 
-int isNoteCorrect(){ //Checks if note played is correct, returns 1 if correct, 0 if not.
+int isNoteCorrect(note_t quiz_note, note_t played_note){ //Checks if note played is correct, returns 1 if correct, 0 if not.
     if(strcmp(quiz_note.note_name, played_note.note_name) == 0){
         return 1;
     }
@@ -221,16 +222,20 @@ int main() {
     PaStreamParameters inputParameters;
 
     memset(&inputParameters, 0, sizeof(inputParameters));
-    inputParameters.channelCount = 2;
+    inputParameters.channelCount = min(Pa_GetDeviceInfo(device)->maxInputChannels, 2);
     inputParameters.device = device;
     inputParameters.hostApiSpecificStreamInfo = NULL;
     inputParameters.sampleFormat = paFloat32;
     inputParameters.suggestedLatency = Pa_GetDeviceInfo(device)->defaultLowInputLatency;
 
-    dywapitch_inittracking(&pitchTracker);
-    memset(&pitchTracker, 0, sizeof(pitchTracker));
+    someData mydata;
+    mydata.minFreq = ceil((3*44100)/FRAMES_PER_BUFFER);
+    mydata.calibratedNote = A4_FREQUENCY;
 
-    queue_init(queue);
+    dywapitch_inittracking(&mydata.pitchTracker);
+    memset(&mydata.pitchTracker, 0, sizeof(&mydata.pitchTracker));
+
+    queue_init(mydata.queue);
 
     char playerTuned;
     printf("Do you want me to tune myself to your instrument? (Y/N): ");
@@ -254,7 +259,7 @@ int main() {
             FRAMES_PER_BUFFER,
             paNoFlag,
             paCallbackCalibrate,
-            NULL
+            &mydata
         );
         checkErr(err);
 
@@ -269,8 +274,8 @@ int main() {
         err = Pa_CloseStream(stream);
         checkErr(err);
 
-        printf("Okay! That note is about %f Hz, so I will calibrate according to that!\n", calibratedNote);
-        queue_init(queue);
+        printf("Okay! That note is about %f Hz, so I will calibrate according to that!\n", mydata.calibratedNote);
+        queue_init(mydata.queue);
     }
     else if(playerTuned == 'N' || playerTuned == 'n'){
         printf("That's okay! Tuning to A4 = 440Hz instead!\n");
@@ -289,7 +294,7 @@ int main() {
         FRAMES_PER_BUFFER,
         paNoFlag,
         paCallbackMain,
-        NULL
+        &mydata
     );
     checkErr(err);
     
@@ -307,7 +312,7 @@ int main() {
             char lowerNoteBound[] = "F3";
             char upperNoteBound[] = "C6";
 
-            askQuizQuestion(noteToIndex(lowerNoteBound),noteToIndex(upperNoteBound));
+            askQuizQuestion(noteToIndex(lowerNoteBound),noteToIndex(upperNoteBound),mydata.quiz_note);
             
             err = Pa_StartStream(stream);
             checkErr(err);
@@ -317,12 +322,12 @@ int main() {
             err = Pa_StopStream(stream);
             checkErr(err);
 
-            if(isNoteCorrect()){
+            if(isNoteCorrect(mydata.quiz_note, mydata.played_note)){
                 printf("Yes! That's correct!\n");
                 score += 1;
             }
             else{
-                printf("Unfortunately, that is wrong. You played a %s.\n", played_note.note_name);
+                printf("Unfortunately, that is wrong. You played a %s.\n", mydata.played_note.note_name);
             }
 
             Pa_Sleep(2*1000);
