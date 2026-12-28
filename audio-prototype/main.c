@@ -36,6 +36,11 @@ typedef struct{
     note_t played_note;
 } someData;
 
+typedef struct{
+    int index;
+    int alt;
+} index_t;
+
 static void checkErr(PaError err) {
     if (err != paNoError) {
         printf("PortAudio error: %s\n", Pa_GetErrorText(err));
@@ -172,18 +177,22 @@ int rand_int(int lowerBound, int upperBound){ //Returns random integer between t
     return retval + lowerBound;
 }
 
-void askQuizRange(int lowerNoteBound, int upperNoteBound, note_t* quiz_note){ //Asks player to play a certain note in a specified range.
-    *quiz_note = pitches[rand_int(lowerNoteBound, upperNoteBound)];
+void askQuizRange(index_t lowerNoteBound, index_t upperNoteBound, note_t* quiz_note){ //Asks player to play a certain note in a specified range.
+    if(lowerNoteBound.index == -1 || upperNoteBound.index == -1){
+        printf("Invalid bound(s). Exiting\n");
+        exit(EXIT_FAILURE);
+    }
+    *quiz_note = pitches[rand_int(lowerNoteBound.index, upperNoteBound.index)];
     printf("Okay, please play me a %s!\n", quiz_note->note_name);
     Pa_Sleep(2*1000);
 }
 
-void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to play a certain note in a specified scale.
-    if(rootNote + 12 > 88){
+void askQuizScale(index_t rootNote, int mode, note_t *quiz_note){ //Asks player to play a certain note in a specified scale.
+    if(rootNote.index + 12 > 88){
         printf("Scale goes out of range, exiting program\n");
         exit(EXIT_FAILURE);
     }
-    if(rootNote == -1){
+    if(rootNote.index == -1){
         printf("Invalid root note. Exiting\n");
         exit(EXIT_FAILURE);
     }
@@ -191,7 +200,7 @@ void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to p
     note_t scale[NOTES_IN_SCALE];
     int semitones = 0;
     for(int i=0; i<NOTES_IN_SCALE; i++){
-        scale[i] = pitches[rootNote + semitones];
+        scale[i] = pitches[rootNote.index + semitones];
         switch(mode){
             case 0: //Major scale
                 {semitones += MAJOR_SCALE_STEPS[i];}
@@ -214,8 +223,13 @@ void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to p
         case 0:{
         int num_scales = sizeof(scales_maj) / sizeof(scales_maj[0]);
         for(int i=0; i<num_scales; i++){
-            if(strcmp(scale[0].scale, scales_maj[i].name) == 0 || strcmp(scale[0].scale, scales_maj[i].name_alt) == 0){
+            if(strcmp(scale[0].scale, scales_maj[i].name) == 0 && rootNote.alt == 0){
                 alt_scale = scales_maj[i];
+                break;
+            }
+            else if(strcmp(scale[0].scale_alt, scales_maj[i].name) == 0 && rootNote.alt == 1){
+                alt_scale = scales_maj[i];
+                break;
             }
         }
         break;
@@ -224,8 +238,14 @@ void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to p
         case 1:{
         int num_scales = sizeof(scales_min) / sizeof(scales_min[0]);
         for(int i=0; i<num_scales; i++){
-            if(strcmp(scale[0].scale, scales_min[i].name) == 0 || strcmp(scale[0].scale, scales_min[i].name_alt) == 0){
+            printf("%s %s %s\n", scale[0].scale, scale[0].scale_alt, scales_min[i].name);
+            if(strcmp(scale[0].scale, scales_min[i].name) == 0 && rootNote.alt == 0){
                 alt_scale = scales_min[i];
+                break;
+            }
+            else if(strcmp(scale[0].scale_alt, scales_min[i].name) == 0 & rootNote.alt == 1){
+                alt_scale = scales_min[i];
+                break;
             }
         }
         break;
@@ -235,7 +255,6 @@ void askQuizScale(int rootNote, int mode, note_t *quiz_note){ //Asks player to p
         printf("Invalid mode. Exiting.\n");
         exit(EXIT_FAILURE);
     }
-    printf("%d %d\n", rand_note, alt_scale.alts[rand_note]);
 
     if(alt_scale.alts[rand_note]){
         printf("\nOkay, please play me a %s!\n", quiz_note->note_name_alt);
@@ -275,16 +294,22 @@ int quiz(PaError err, PaStream* stream, note_t *quiz_note, note_t *played_note){
     return correct;
 }
 
-int noteToIndex(char* note){ //Converts note name to index in pitches[].
-    int index;
-    int numNotes = sizeof(pitches) / sizeof(pitches[0]);
+index_t noteToIndex(char* note){ //Converts note name to index in pitches[].
+    index_t index;
 
-    for (index = 0; index < numNotes; index++){
-        if(strcmp(pitches[index].note_name, note) == 0 || strcmp(pitches[index].note_name_alt, note) == 0){
+    int numNotes = sizeof(pitches) / sizeof(pitches[0]);
+    for (index.index = 0; index.index < numNotes; index.index++){
+        if(strcmp(pitches[index.index].note_name, note) == 0){
+            index.alt = 0;
+            return index;
+        }
+        else if(strcmp(pitches[index.index].note_name_alt, note) == 0){
+            index.alt = 1;
             return index;
         }
     }
-    return -1;
+    index.index = -1;
+    return index;
 }
 
 int main() {
@@ -429,7 +454,7 @@ int main() {
                 break;
 
             case 2: {
-                char rootNote[] = "C♯6";
+                char rootNote[] = "B6";
 
                 for(int i=0; i<numQuestions; i++){
                     askQuizScale(noteToIndex(rootNote), 0, &mydata.quiz_note);
@@ -442,7 +467,7 @@ int main() {
                 break;
 
             case 3: {
-                char rootNote[] = "F6";
+                char rootNote[] = "E♭6";
 
                 for(int i=0; i<numQuestions; i++){
                     askQuizScale(noteToIndex(rootNote), 1, &mydata.quiz_note);
